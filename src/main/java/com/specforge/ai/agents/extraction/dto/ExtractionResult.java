@@ -1,4 +1,4 @@
-package com.specforge.ai.agents.extraction;
+package com.specforge.ai.agents.extraction.dto;
 
 
 import java.util.List;

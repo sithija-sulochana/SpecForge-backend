@@ -1,7 +1,7 @@
-package com.specforge.ai.agents.extraction;
+package com.specforge.ai.agents.extraction.dto;
 
-import com.specforge.ai.agents.extraction.enums.RequirementPriority;
-import com.specforge.ai.agents.extraction.enums.RequirementType;
+import com.specforge.ai.enums.RequirementPriority;
+import com.specforge.ai.enums.RequirementType;
 
 public record RawRequirement(
         String title,

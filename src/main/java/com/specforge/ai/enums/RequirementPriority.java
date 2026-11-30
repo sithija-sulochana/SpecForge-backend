@@ -1,4 +1,4 @@
-package com.specforge.ai.agents.extraction.enums;
+package com.specforge.ai.enums;
 
 public enum RequirementPriority {
     HIGH,

@@ -1,6 +1,9 @@
 
 package com.specforge.ai.agents.extraction;
 
+import com.specforge.ai.agents.extraction.dto.ExtractionInput;
+import com.specforge.ai.agents.extraction.dto.ExtractionResult;
+import com.specforge.ai.agents.extraction.dto.RawExtractionResult;
 import com.specforge.ai.prompt.ExtractionPromptBuilder;
 import com.specforge.ai.provider.LLMClient;
 import com.specforge.ai.validation.ExtractionValidator;
