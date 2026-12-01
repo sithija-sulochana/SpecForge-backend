@@ -6,7 +6,7 @@ import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/lab/requirements")
+@RequestMapping("/api/requirements")
 public class ExtractionController {
 
     private final ExtractionService extractionService;

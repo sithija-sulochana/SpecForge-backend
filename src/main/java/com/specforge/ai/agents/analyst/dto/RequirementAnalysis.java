@@ -4,7 +4,7 @@ import java.util.List;
 
 public record RequirementAnalysis(
         String projectName,
-        List<?> requirements,
+        List<?> actors,
         List<RequirementAnalysisResult> analyses,
         List<String> overallObservations
 ) {
