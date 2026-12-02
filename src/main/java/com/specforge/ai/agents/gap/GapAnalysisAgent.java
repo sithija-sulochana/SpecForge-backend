@@ -29,7 +29,9 @@ public class GapAnalysisAgent {
         gapAnalysisValidator.validateInput(input);
         String prompt = gapAnalysisPromptBuilder.buildPrompt(input);
         String response = llmClient.generate( "You are a requirements gap analyst.",prompt);
+        System.out.println("LLM Response: " + response);
         RawGapAnalysisResult rawResult = objectMapper.readValue(response, RawGapAnalysisResult.class);
+        System.out.println("Deserialized Result "+ rawResult);
         GapAnalysisResult result = mapper.toFinalResult(rawResult);
         gapAnalysisValidator.validateOutput(result, input);
         return result;
