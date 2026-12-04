@@ -1,5 +1,6 @@
 package com.specforge.ai.agents.writer;
 
+import com.specforge.ai.agents.critic.dto.CriticalIssue;
 import com.specforge.ai.agents.writer.dto.RawSrsSection;
 import com.specforge.ai.agents.writer.dto.SrsSection;
 import com.specforge.ai.agents.writer.dto.SrsWriterInput;
@@ -167,6 +168,30 @@ public class SrsWriterAgent {
         );
 
      }
+    public SrsSection regenerateSection(SrsWriterInput input, SrsSection existingSection, List<CriticalIssue> issues){
+        validator.validateInput(input);
+        if(existingSection == null){
+            throw new IllegalArgumentException("Existing section cannot be null");
+        }
+        if(issues == null || issues.isEmpty()){
+            throw new IllegalArgumentException("Critical issues cannot be null or empty");
+        }
+        boolean hasUnrelatedIssue = issues.stream().anyMatch(issue -> issue == null || issue.sectionType() != existingSection.type());
+        if(hasUnrelatedIssue){
+            throw new IllegalArgumentException("All critical issues must be related to the existing section type");
+        }
+        String prompt = promptBuilder.buildRevisionPrompt(input, existingSection, issues);
+        String response = llmClient.generate("You are a software requirements specification writer.", prompt);
+        RawSrsSection rawSrsSection = objectMapper.readValue(response, RawSrsSection.class);
+        validator.validateSection(rawSrsSection, input);
+        return new SrsSection(
+                existingSection.sectionNumber(),
+                existingSection.type(),
+                existingSection.title(),
+                rawSrsSection.content(),
+                rawSrsSection.requirementIds()
+        );
+    }
 
 }
 

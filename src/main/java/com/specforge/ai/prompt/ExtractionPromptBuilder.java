@@ -33,6 +33,52 @@ public class ExtractionPromptBuilder {
                   supports the requirement. Use a number, not text.
                9. Do not add requirements for anything the text does not mention.
                
+               SOURCE QUOTATION RULES:
+               
+               1. Every sourceQuote must be an exact, continuous
+                  substring of the original user input.
+               
+               2. Copy the quotation directly from the input.
+               
+               3. Never paraphrase, summarize, rewrite or reconstruct
+                  a source quotation.
+               
+               4. Never combine words from separate parts of a sentence.
+               
+               5. A source quotation does not need to be a complete
+                  grammatical sentence.
+               
+               6. The description may rephrase the original text,
+                  but sourceQuote must preserve the original wording.
+               
+               7. Before returning the JSON, verify every sourceQuote
+                  against the original input.
+               
+               EXAMPLE:
+               
+               Original input:
+               "Students can view mentor availability and book
+               tutoring sessions."
+               
+               INVALID sourceQuote:
+               "Students can book tutoring sessions"
+               
+               VALID sourceQuote:
+               "book tutoring sessions"
+               
+               EXAMPLE:
+               
+               Original input:
+               "Mentors can manage time slots, but cannot modify
+               slots with active bookings."
+               
+               INVALID sourceQuote:
+               "Mentors cannot modify slots with active bookings"
+               
+               VALID sourceQuote:
+               "cannot modify slots with active bookings"
+               
+               
                UNCERTAINTY
                - If a detail is missing or unclear, add a question to "openQuestions".
                - If you must guess something to proceed, add it to "assumptions".
