@@ -1,5 +1,6 @@
 package com.specforge.ai.provider;
 
+import com.github.victools.jsonschema.generator.SchemaBuilder;
 import com.specforge.ai.provider.dto.OllamaChatRequest;
 import com.specforge.ai.provider.dto.OllamaChatResponse;
 import com.specforge.ai.provider.dto.OllamaMessage;
@@ -7,6 +8,7 @@ import com.specforge.ai.provider.dto.OllamaMessage;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import tools.jackson.databind.JsonNode;
 
 import java.util.List;
 import java.util.Map;
@@ -27,12 +29,13 @@ public class LLMClient {
 
         this.model = model;
     }
-    public String generate(String systemPrompt, String userPrompt){
+    public String generate(String systemPrompt, String userPrompt, JsonNode schema){
         List<OllamaMessage> messages = List.of(
                 new OllamaMessage("system", systemPrompt),
                 new OllamaMessage("user", userPrompt)
+
         );
-        OllamaChatRequest request = new OllamaChatRequest(model,false, messages,"json", Map.of("temperature", 0.3));
+        OllamaChatRequest request = new OllamaChatRequest(model,false, messages,schema, Map.of("temperature", 0.0,"num_predict", 4096, "num_ctx", 8192));
         OllamaChatResponse response = restClient.post().uri("/api/chat")
                 .body(request)
                 .retrieve()
@@ -40,6 +43,11 @@ public class LLMClient {
         if(response == null || response.message() == null){
             throw new RuntimeException("Invalid response from LLM");
         }
-        return response.message().content();
+        String content =  response.message().content();
+        if(content == null || content.isBlank()){
+            throw new IllegalStateException("Empty LLM response. ");
+        }
+        return content;
+
     }
 }

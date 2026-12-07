@@ -1,0 +1,82 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "projectName",
+    "gaps"
+  ],
+  "properties": {
+    "projectName": {
+      "type": "string",
+      "minLength": 1
+    },
+    "gaps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requirementIds",
+          "type",
+          "severity",
+          "description",
+          "reason",
+          "clarificationQuestion",
+          "blocking",
+          "confidence"
+        ],
+        "properties": {
+          "requirementIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "AMBIGUITY",
+              "CONTRADICTION",
+              "MISSING_REQUIREMENT",
+              "MISSING_BUSINESS_RULE",
+              "UNDEFINED_ACTOR",
+              "MISSING_FAILURE_CASE",
+              "UNDEFINED_PERMISSION",
+              "SECURITY_GAP",
+              "MISSING_ACCEPTANCE_CRITERIA"
+            ]
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "CRITICAL",
+              "HIGH",
+              "MEDIUM",
+              "LOW"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "clarificationQuestion": {
+            "type": "string",
+            "minLength": 1
+          },
+          "blocking": {
+            "type": "boolean"
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0
+          }
+        }
+      }
+    }
+  }
+}

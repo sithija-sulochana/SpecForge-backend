@@ -14,4 +14,6 @@ public record OllamaChatRequest(
     public OllamaChatRequest(String model, boolean stream, List<OllamaMessage> messages) {
         this(model, stream, messages, "json", Map.of("temperature", 0.0));
     }
+
 }
+

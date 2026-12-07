@@ -8,10 +8,12 @@ import com.specforge.ai.agents.writer.dto.SrsWriterResult;
 import com.specforge.ai.enums.SrsSectionType;
 import com.specforge.ai.prompt.SrsWriterPromptBuilder;
 import com.specforge.ai.provider.LLMClient;
+import com.specforge.ai.provider.SchemaLoader;
 import com.specforge.ai.validation.SrsWriterValidator;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
+import tools.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -21,12 +23,15 @@ public class SrsWriterAgent {
     private final ObjectMapper objectMapper;
     private final SrsWriterPromptBuilder promptBuilder;
     private final SrsWriterValidator validator;
-
-    public SrsWriterAgent(LLMClient llmClient, ObjectMapper objectMapper, SrsWriterPromptBuilder promptBuilder, SrsWriterValidator validator) {
+    private final JsonNode schema;
+    private final SchemaLoader schemaLoader;
+    public SrsWriterAgent(LLMClient llmClient, ObjectMapper objectMapper, SrsWriterPromptBuilder promptBuilder, SrsWriterValidator validator, SchemaLoader schemaLoader) {
         this.llmClient = llmClient;
         this.objectMapper = objectMapper;
         this.promptBuilder = promptBuilder;
         this.validator = validator;
+        this.schemaLoader = schemaLoader;
+        this.schema = schemaLoader.load("srs-writer-schema.json");
     }
     public SrsWriterResult execute(SrsWriterInput input) {
         validator.validateInput(input);
@@ -55,7 +60,7 @@ public class SrsWriterAgent {
 
         String prompt = promptBuilder.buildPrompt(input, sectionType);
 
-        String response = llmClient.generate("You are a software requirements specification writer.", prompt);
+        String response = llmClient.generate("You are a software requirements specification writer.", prompt,schema);
         RawSrsSection rawSrsSection = objectMapper.readValue(response, RawSrsSection.class);
 
         validator.validateSection(rawSrsSection, input);
@@ -181,7 +186,7 @@ public class SrsWriterAgent {
             throw new IllegalArgumentException("All critical issues must be related to the existing section type");
         }
         String prompt = promptBuilder.buildRevisionPrompt(input, existingSection, issues);
-        String response = llmClient.generate("You are a software requirements specification writer.", prompt);
+        String response = llmClient.generate("You are a software requirements specification writer.", prompt, schema);
         RawSrsSection rawSrsSection = objectMapper.readValue(response, RawSrsSection.class);
         validator.validateSection(rawSrsSection, input);
         return new SrsSection(

@@ -34,6 +34,18 @@ public class AnalystPromptBuilder {
                    incompleteness, or lack of testability.
                 10. Suggest practical improvements.
 
+STRICT OUTPUT RULES:
+
+- Return only a valid JSON object.
+- Follow the provided JSON structure exactly.
+- Do not introduce additional fields.
+- "analyses" must be an array of objects.
+- "overallObservations" must be an array of strings.
+- Never return overallObservations as an object.
+- Never return overallObservations as a single string.
+- If there are no observations, return an empty array [].
+- Do not return null for arrays.
+- Do not include Markdown code fences.
                 # Project-Level Analysis
                 Provide overallObservations about project scope,
                 patterns, and missing workflows.
@@ -88,7 +100,10 @@ public class AnalystPromptBuilder {
                       "suggestions": []
                     }
                   ],
-                  "overallObservations": []
+                  "overallObservations": [
+                    "Observation about the requirements",
+                    "Another observation"
+                   ]
                 }
 
                 Return exactly one analysis per original requirement.

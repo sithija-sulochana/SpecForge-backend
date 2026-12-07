@@ -1,0 +1,118 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "groundednessScore",
+    "coverageScore",
+    "consistencyScore",
+    "clarityScore",
+    "issues"
+  ],
+  "properties": {
+    "groundednessScore": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1.0
+    },
+    "coverageScore": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1.0
+    },
+    "consistencyScore": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1.0
+    },
+    "clarityScore": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1.0
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sectionType",
+          "requirementIds",
+          "type",
+          "severity",
+          "description",
+          "problematicContent",
+          "evidence",
+          "recommendation",
+          "confidence"
+        ],
+        "properties": {
+          "sectionType": {
+            "type": "string",
+            "enum": [
+              "INTRODUCTION",
+              "OVERALL_DESCRIPTION",
+              "FUNCTIONAL_REQUIREMENTS",
+              "EXTERNAL_INTERFACES",
+              "NON_FUNCTIONAL_REQUIREMENTS",
+              "DATA_REQUIREMENTS",
+              "BUSINESS_RULES",
+              "ACCEPTANCE_CRITERIA",
+              "OPEN_ISSUES",
+              "TRACEABILITY_MATRIX"
+            ]
+          },
+          "requirementIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "type": {
+            "type": "string",
+
+            "enum": [
+              "INCORRECT_BUSINESS_RULE",
+              "INCOMPLETE_SECTION",
+              "INCORRECT_REQUIREMENT_REFERENCE",
+              "UNSUPPORTED_REQUIREMENT",
+              "MISSING_REQUIREMENT",
+              "AMBIGUITY",
+              "FORMATTING_ISSUE",
+              "CONTRADICTION",
+              "UNCONFIRMED_ASSUMPTION",
+              "REDUNDANCY"
+            ]
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "CRITICAL",
+              "HIGH",
+              "MEDIUM",
+              "LOW"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "problematicContent": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "recommendation": {
+            "type": "string",
+            "minLength": 1
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0.0,
+            "maximum": 1.0
+          }
+        }
+      }
+    }
+  }
+}
