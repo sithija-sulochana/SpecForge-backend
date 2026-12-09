@@ -1,5 +1,6 @@
 package com.specforge.ai.controller;
 
+import com.specforge.ai.agents.analyst.dto.AnalystInput;
 import com.specforge.ai.agents.analyst.dto.RequirementAnalysis;
 import com.specforge.ai.agents.extraction.dto.ExtractionResult;
 import com.specforge.ai.service.AnalystService;
@@ -18,7 +19,7 @@ public class AnalystController {
     }
 
     @PostMapping("/analyze")
-    public RequirementAnalysis analysis(@RequestBody ExtractionResult extractionResult){
-        return analystService.analyzeRequirements(extractionResult);
+    public RequirementAnalysis analysis(@RequestBody AnalystInput input){
+        return analystService.analyzeRequirements(input     );
     }
 }

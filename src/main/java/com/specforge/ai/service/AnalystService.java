@@ -2,6 +2,7 @@ package com.specforge.ai.service;
 
 import com.specforge.ai.agents.analyst.AnalystAgent;
 import com.specforge.ai.agents.analyst.AnalystMapper;
+import com.specforge.ai.agents.analyst.dto.AnalystInput;
 import com.specforge.ai.agents.analyst.dto.RawAnalystResult;
 import com.specforge.ai.agents.analyst.dto.RequirementAnalysis;
 import com.specforge.ai.agents.analyst.dto.RequirementAnalysisResult;
@@ -17,8 +18,8 @@ public class AnalystService {
         this.analystAgent = analystAgent;
         this.analystMapper = analystMapper;
     }
-    public RequirementAnalysis analyzeRequirements(ExtractionResult extractionResult){
-        RawAnalystResult rawAnalystResult = analystAgent.analyze(extractionResult);
-        return analystMapper.map(extractionResult,rawAnalystResult);
+    public RequirementAnalysis analyzeRequirements(AnalystInput input){
+        RawAnalystResult rawAnalystResult = analystAgent.analyze(input);
+        return analystMapper.map(input.extractionResult(),rawAnalystResult);
     }
 }

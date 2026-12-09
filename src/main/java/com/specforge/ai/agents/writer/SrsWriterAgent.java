@@ -6,6 +6,7 @@ import com.specforge.ai.agents.writer.dto.SrsSection;
 import com.specforge.ai.agents.writer.dto.SrsWriterInput;
 import com.specforge.ai.agents.writer.dto.SrsWriterResult;
 import com.specforge.ai.enums.SrsSectionType;
+import com.specforge.ai.evidence.dto.EvidenceItem;
 import com.specforge.ai.prompt.SrsWriterPromptBuilder;
 import com.specforge.ai.provider.LLMClient;
 import com.specforge.ai.provider.SchemaLoader;
@@ -16,6 +17,9 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Component
 public class SrsWriterAgent {
@@ -37,6 +41,7 @@ public class SrsWriterAgent {
         validator.validateInput(input);
         List<SrsSectionType> expectedSections = List.of(SrsSectionType.values());
         List<SrsSection> sections = new ArrayList<>();
+
         int sectionNum = 1;
 
         for(SrsSectionType sectionType : expectedSections){
@@ -77,13 +82,36 @@ public class SrsWriterAgent {
     private SrsSection generateTraceabilityMatrix(SrsWriterInput input, int sectionNumber){
         StringBuilder content = new StringBuilder();
         List<String> requirements = new ArrayList<>();
-
-        content.append("| Requirement ID | Title | Source | Priority |\n");
-        content.append("|---|---|---|---|\n");
+        List<EvidenceItem> evidenceItems = input.evidenceItems();
+        List<String> requirementIds = new ArrayList<>();
+        Map<String, EvidenceItem> evidenceMap =
+                input.evidenceItems().stream()
+                        .collect(Collectors.toMap(
+                                EvidenceItem::evidenceId,
+                                Function.identity()
+                        ));
+        content.append("| Requirement ID | Title | Priority | " + "Evidence ID | Source Type | Source Reference |\n");
+        content.append("|---|---|---|---|---|---|\n");
         for(var req : input.extractionResult().requirements()){
-            content.append("|").append(req.id()).append("|").append(req.title()).append("|").append(req.source()).append("|").append(req.priority()).append("|\n");
-            requirements.add(req.id());
+            requirementIds.add(req.id());
+            for (var reference : req.evidenceReferences()){
+                EvidenceItem evidenceItem = evidenceMap.get(reference.evidenceId());
+                if(evidenceItem != null){
+                    throw new IllegalArgumentException("Evidence item not found for reference: " + reference.evidenceId());
+                }
+                content.append("| ")
+                            .append(req.id()).append(" | ")
+                            .append(req.title()).append(" | ")
+                            .append(req.priority()).append(" | ")
+                            .append(evidenceItem.evidenceId()).append(" | ")
+                            .append(evidenceItem.sourceType()).append(" | ")
+                            .append(evidenceItem.sourceReference()).append(" |\n");
+            }
+
+
+
         }
+
         return new SrsSection(
                 sectionNumber,
                 SrsSectionType.TRACEABILITY_MATRIX,

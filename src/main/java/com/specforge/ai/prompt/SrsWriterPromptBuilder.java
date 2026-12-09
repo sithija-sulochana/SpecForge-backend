@@ -133,6 +133,25 @@ public class SrsWriterPromptBuilder {
                 - Use an empty array when no requirements are referenced.
                 - Escape newline and quotation characters correctly.
 
+EVIDENCE GROUNDING RULES:
+
+1. Generate confirmed requirements using
+   authoritative stakeholder evidence.
+
+2. Do not convert analyst suggestions into
+   mandatory requirements.
+
+3. Do not introduce unsupported business rules.
+
+4. Preserve explicit project scope exclusions.
+
+5. Unresolved requirements must be documented
+   as open issues rather than confirmed facts.
+
+6. If evidence does not specify a detail,
+   state that it is not specified.
+
+7. Never fabricate evidence references.
                 OUTPUT STRUCTURE:
                 {
                     "content": "Generated SRS section content",

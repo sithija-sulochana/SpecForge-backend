@@ -79,6 +79,30 @@ MANDATORY OUTPUT RULES:
    as missing functionality.
 10.Return ONLY a JSON object. First character {, last character }.
 11.No markdown, no backticks, no explanation, no <think> text.
+
+EVIDENCE GROUNDING RULES:
+
+1. Examine confirmed stakeholder evidence before
+   identifying missing requirements.
+
+2. Do not report a gap if the information is
+   already present in stakeholder evidence.
+
+3. Analyst suggestions are proposals, not
+   confirmed requirements.
+
+4. Do not identify explicitly excluded
+   functionality as a missing requirement.
+
+5. Mark a gap as blocking only when the missing
+   information prevents a correct or sufficiently
+   complete specification of essential behavior.
+
+6. Presentation, layout and implementation
+   preferences should normally be non-blocking.
+
+7. Do not invent new project scope.
+
 VALID RESPONSE WHEN NO GAPS EXIST:
 
 {

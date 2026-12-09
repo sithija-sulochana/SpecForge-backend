@@ -4,6 +4,7 @@ package com.specforge.ai.agents.extraction;
 import com.specforge.ai.agents.extraction.dto.ExtractionInput;
 import com.specforge.ai.agents.extraction.dto.ExtractionResult;
 import com.specforge.ai.agents.extraction.dto.RawExtractionResult;
+import com.specforge.ai.evidence.dto.ExtractionContext;
 import com.specforge.ai.prompt.ExtractionPromptBuilder;
 import com.specforge.ai.provider.LLMClient;
 import com.specforge.ai.provider.SchemaLoader;
@@ -44,10 +45,10 @@ public class ExtractionAgent {
         this.schema = schemaLoader.load("extraction-schema.json");
     }
 
-    public ExtractionResult extract(ExtractionInput input) {
+    public ExtractionResult extract(ExtractionContext context) {
 
         String systemPrompt = promptBuilder.buildSystemPrompt();
-        String userPrompt = promptBuilder.buildUserPrompt(input);
+        String userPrompt = promptBuilder.buildUserPrompt(context);
 
         // First AI call
         log.info("[Extraction] Starting first LLM request");
@@ -58,7 +59,7 @@ public class ExtractionAgent {
 
         try {
             // Attempt 1: Parse and validate the original AI response
-            RawExtractionResult rawResult = parseValidate(response, input);
+            RawExtractionResult rawResult = parseValidate(response, context);
 
 
             // Convert validated AI result into application result
@@ -74,7 +75,7 @@ public class ExtractionAgent {
                     promptBuilder.CorrectionPrompt(
                             response,
                             errors,
-                            input
+                            context
                     );
 
             // Second AI call for correction
@@ -83,7 +84,7 @@ public class ExtractionAgent {
             try {
                 // Attempt 2
                 RawExtractionResult correctedResult =
-                        parseValidate(correctedResponse, input);
+                        parseValidate(correctedResponse, context);
 
                 return requirementMapper.toFinalResult(correctedResult);
 
@@ -102,7 +103,7 @@ public class ExtractionAgent {
 
     private RawExtractionResult parseValidate(
             String response,
-            ExtractionInput input
+            ExtractionContext context
     ) throws Exception {
 
         System.out.println("AI Response: " + response);
@@ -111,7 +112,7 @@ public class ExtractionAgent {
                 RawExtractionResult.class
         );
 
-        validator.validate(result, input);
+        validator.validate(result, context);
 
         return result;
     }

@@ -1,6 +1,7 @@
 package com.specforge.ai.controller;
 import com.specforge.ai.agents.extraction.dto.ExtractionInput;
 import com.specforge.ai.agents.extraction.dto.ExtractionResult;
+import com.specforge.ai.evidence.dto.ExtractionContext;
 import com.specforge.ai.service.ExtractionService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
@@ -16,12 +17,7 @@ public class ExtractionController {
     }
 
     @PostMapping("/extract")
-    public ExtractionResult extractRequirements(
-            @Valid @RequestBody ExtractionInput input
-    ) {
-        System.out.println("Received extraction request: " + input);
-        ExtractionResult result = extractionService.extractRequirements(input);
-        System.out.println("Extraction result: " + result);
+    public ExtractionResult extractRequirements(@Valid @RequestBody ExtractionInput input) {
         return extractionService.extractRequirements(input);
     }
 }

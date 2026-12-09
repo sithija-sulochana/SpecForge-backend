@@ -1,6 +1,7 @@
 package com.specforge.ai.orchestration;
 
 import com.specforge.ai.agents.analyst.AnalystAgent;
+import com.specforge.ai.agents.analyst.dto.AnalystInput;
 import com.specforge.ai.agents.analyst.dto.RawAnalystResult;
 import com.specforge.ai.agents.critic.SrsCriticAgent;
 import com.specforge.ai.agents.critic.dto.SrsCriticInput;
@@ -15,12 +16,15 @@ import com.specforge.ai.agents.writer.SrsWriterAgent;
 import com.specforge.ai.agents.writer.dto.SrsWriterInput;
 import com.specforge.ai.agents.writer.dto.SrsWriterResult;
 import com.specforge.ai.enums.WorkflowStatus;
+import com.specforge.ai.evidence.dto.EvidenceItem;
+import com.specforge.ai.evidence.dto.ExtractionContext;
 import com.specforge.ai.orchestration.dto.ClarificationAnswer;
 import com.specforge.ai.orchestration.dto.ClarificationRequest;
 import com.specforge.ai.orchestration.dto.ResolvedClarification;
 import com.specforge.ai.orchestration.dto.WorkFlowResult;
 import com.specforge.ai.orchestration.state.WorkflowState;
 import com.specforge.ai.repository.WorkflowRepository;
+import com.specforge.ai.service.EvidenceService;
 import com.specforge.ai.service.SrsRevisionService;
 import com.specforge.ai.validation.ClarificationValidator;
 import org.slf4j.Logger;
@@ -44,12 +48,13 @@ public class SrsWorkflowOrchestrator {
 
     private final WorkflowRepository workflowRepository;
     private final ClarificationValidator clarificationValidator;
+    private final EvidenceService evidenceService;
     private static final int MAX_REVISIONS = 1;
     private static final Logger log =
             LoggerFactory.getLogger(
                     SrsWorkflowOrchestrator.class
             );
-    public SrsWorkflowOrchestrator(ExtractionAgent extractionAgent, AnalystAgent analystAgent, GapAnalysisAgent gapAnalysisAgent, SrsRevisionService revisionService, SrsCriticAgent srsCriticAgent, SrsWriterAgent srsWriterAgent, WorkflowRepository workflowRepository, ClarificationValidator clarificationValidator) {
+    public SrsWorkflowOrchestrator(ExtractionAgent extractionAgent, AnalystAgent analystAgent, GapAnalysisAgent gapAnalysisAgent, SrsRevisionService revisionService, SrsCriticAgent srsCriticAgent, SrsWriterAgent srsWriterAgent, WorkflowRepository workflowRepository, ClarificationValidator clarificationValidator, EvidenceService evidenceService) {
         this.extractionAgent = extractionAgent;
         this.analystAgent = analystAgent;
         this.gapAnalysisAgent = gapAnalysisAgent;
@@ -59,6 +64,7 @@ public class SrsWorkflowOrchestrator {
         this.workflowRepository = workflowRepository;
 
         this.clarificationValidator = clarificationValidator;
+        this.evidenceService = evidenceService;
     }
 
     public WorkFlowResult execute(ExtractionInput input) {
@@ -67,7 +73,9 @@ public class SrsWorkflowOrchestrator {
                 UUID.randomUUID().toString()
         );
         workflowState.setOriginalDescription(input.description());
-        return runPipeline(workflowState, input);
+        EvidenceItem evidence = evidenceService.registerOriginalDescription(workflowState.getWorkflowId(),input.description());
+        workflowState.addEvidence(evidence);
+        return runPipeline(workflowState);
     }
 
     public WorkFlowResult resume(String workflowId, ClarificationRequest request){
@@ -75,8 +83,13 @@ public class SrsWorkflowOrchestrator {
         synchronized (workflowState){
             clarificationValidator.validate(workflowState, request);
             saveClarificationAnswers(workflowState, request);
-            String enhancedContext = buildEnrichedContext(workflowState);
-            ExtractionInput extractionInput = new ExtractionInput(enhancedContext);
+            int currentRound = workflowState.getClarificationRound();
+
+            for (ClarificationAnswer answer : request.answers()){
+                EvidenceItem evidence = evidenceService.registerClarification(workflowState.getWorkflowId(),answer.gapId(),currentRound,answer.answer(),workflowState.getEvidenceItems());
+                
+                workflowState.addEvidence(evidence);
+            }
 
             workflowState.setStatus(WorkflowStatus.RESUMING);
             workflowState.setErrorMessage(null);
@@ -89,64 +102,72 @@ public class SrsWorkflowOrchestrator {
             workflowState.setWriterResult(null);
             workflowState.setCriticResult(null);
 
-            return runPipeline(workflowState, extractionInput);
+            return runPipeline(workflowState);
         }
 
     }
-    private WorkFlowResult runPipeline(
-            WorkflowState workflowState,
-            ExtractionInput input
-    ) {
+    private WorkFlowResult runPipeline(WorkflowState workflowState) {
 
-        ExtractionResult extractionRes;
+
+
         RawAnalystResult anaRes;
         GapAnalysisResult gapResult = null;
 
-        try {
 
+
+        try {
+            List<EvidenceItem> comfirmedEvidence = evidenceService.getConfirmedEvidence(workflowState.getEvidenceItems());
+            ExtractionContext contex = new ExtractionContext(workflowState.getWorkflowId(), workflowState.getOriginalDescription(),comfirmedEvidence);
+            //Extraction
             workflowState.setStatus(WorkflowStatus.EXTRACTING);
             log.info("[{}] Starting extraction",
                     workflowState.getWorkflowId());
-            extractionRes = extractionAgent.extract(input);
+
+            ExtractionResult extractionRes = extractionAgent.extract(contex);
+            ExtractionContext context = new ExtractionContext(workflowState.getWorkflowId(), workflowState.getOriginalDescription(), workflowState.getEvidenceItems());
+            extractionRes = extractionAgent.extract(context);
             workflowState.setExtractionResult(extractionRes);
             workflowState.setProjectName(extractionRes.projectName());
 
-
+            //Analyst
             workflowState.setStatus(WorkflowStatus.ANALYZING);
+            AnalystInput analystInput = new AnalystInput(extractionRes,comfirmedEvidence);
             log.info("[{}] Starting analysis",
                     workflowState.getWorkflowId());
-            anaRes = analystAgent.analyze(extractionRes);
+            anaRes = analystAgent.analyze(analystInput);
             workflowState.setAnalystResult(anaRes);
 
+            //Gap Analysis
             workflowState.setStatus(WorkflowStatus.GAP_ANALYZING);
             log.info("[{}] Starting gap analysis",
                     workflowState.getWorkflowId());
-            var gapInput = new GapAnalysisInput(extractionRes, anaRes);
+            var gapInput = new GapAnalysisInput(extractionRes, anaRes,comfirmedEvidence);
             gapResult = gapAnalysisAgent.execute(gapInput);
             workflowState.setGapAnalysisResult(gapResult);
 
+            //Human-In-the-Loop
             if (gapResult.requiresClarification()) {
                 workflowState.setStatus(WorkflowStatus.WAITING_FOR_CLARIFICATION);
                 workflowRepository.save(workflowState);
                 return workflowState.toResult();
             }
-
+            //SRS Generation
             workflowState.setStatus(WorkflowStatus.READY_FOR_SRS);
+            SrsWriterInput writerInput = new SrsWriterInput(extractionRes, anaRes, gapResult, comfirmedEvidence);
             log.info("[{}] Starting SRS generation",
                     workflowState.getWorkflowId());
-
-            SrsWriterInput writerInput = new SrsWriterInput(extractionRes, anaRes, gapResult);
             workflowState.setStatus(WorkflowStatus.GENERATING_SRS);
             SrsWriterResult writerResult = srsWriterAgent.execute(writerInput);
             workflowState.setWriterResult(writerResult);
             workflowState.setStatus(WorkflowStatus.SRS_DRAFT_READY);
 
+            // Critic Review
             workflowState.setStatus(WorkflowStatus.REVIEWING_SRS);
 
             log.info("[{}] Reviewing SRS",
                     workflowState.getWorkflowId());
 
-            SrsCriticInput criticInput = new SrsCriticInput(extractionRes, anaRes, gapResult, writerResult);
+            SrsCriticInput criticInput = new SrsCriticInput(extractionRes, anaRes, gapResult, writerResult,comfirmedEvidence);
 
             SrsCriticResult criticResult =
                     srsCriticAgent.execute(criticInput);
@@ -170,7 +191,8 @@ public class SrsWorkflowOrchestrator {
                         extractionRes,
                         anaRes,
                         gapResult,
-                        reviseDocument
+                        reviseDocument,
+                        comfirmedEvidence
                 );
                 SrsCriticResult revisedCriticResult = srsCriticAgent.execute(reviseCriticInput);
 
