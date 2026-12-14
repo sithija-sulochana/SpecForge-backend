@@ -1,6 +1,6 @@
 package com.specforge.ai.controller;
-import com.specforge.ai.agents.extraction.ExtractionInput;
-import com.specforge.ai.agents.extraction.ExtractionResult;
+import com.specforge.ai.agents.extraction.dto.ExtractionInput;
+import com.specforge.ai.agents.extraction.dto.ExtractionResult;
 import com.specforge.ai.service.ExtractionService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;

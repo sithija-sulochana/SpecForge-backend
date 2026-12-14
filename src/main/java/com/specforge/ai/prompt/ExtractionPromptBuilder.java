@@ -1,6 +1,6 @@
 package com.specforge.ai.prompt;
 
-import com.specforge.ai.agents.extraction.ExtractionInput;
+import com.specforge.ai.agents.extraction.dto.ExtractionInput;
 import org.springframework.stereotype.Component;
 
 import java.util.List;

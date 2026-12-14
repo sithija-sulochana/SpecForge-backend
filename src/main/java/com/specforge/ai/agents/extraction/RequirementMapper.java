@@ -1,7 +1,9 @@
 package com.specforge.ai.agents.extraction;
 
-import com.specforge.ai.agents.extraction.enums.RequirementPriority;
-import com.specforge.ai.agents.extraction.enums.RequirementType;
+import com.specforge.ai.agents.extraction.dto.ExtractionResult;
+import com.specforge.ai.agents.extraction.dto.RawExtractionResult;
+import com.specforge.ai.agents.extraction.dto.RawRequirement;
+import com.specforge.ai.agents.extraction.dto.RequirementItem;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
