@@ -2,9 +2,15 @@ package com.specforge.ai.validation;
 
 import com.specforge.ai.agents.gap.dto.RequirementGap;
 import com.specforge.ai.agents.writer.dto.RawSrsSection;
+import com.specforge.ai.agents.writer.dto.SrsSection;
 import com.specforge.ai.agents.writer.dto.SrsWriterInput;
 import com.specforge.ai.agents.writer.dto.SrsWriterResult;
+import com.specforge.ai.enums.SrsSectionType;
 import org.springframework.stereotype.Component;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 @Component
 public class SrsWriterValidator {
@@ -52,7 +58,7 @@ public class SrsWriterValidator {
         }
 
     }
-    public void validateDocument(SrsWriterResult result){
+    public void validateDocument(SrsWriterResult result, List<SrsSectionType> expectedSections){
         if(result == null){
             throw new IllegalArgumentException("SrsWriterResult cannot be null");
         }
@@ -63,6 +69,25 @@ public class SrsWriterValidator {
             throw new IllegalArgumentException("SrsWriterResult sections cannot be null or empty");
         }
 
+        Set<SrsSectionType> generatedTypes = new HashSet<>();
+        for (SrsSection section : result.sections()){
+            if (section == null || section.type() == null) {
+                throw new IllegalArgumentException(
+                        "Invalid SRS section");
+            }
+
+            if (!generatedTypes.add(section.type())) {
+                throw new IllegalArgumentException(
+                        "Duplicate section: " + section.type());
+            }
+        }
+
+        if (!generatedTypes.equals(new HashSet<>(expectedSections))) {
+            throw new IllegalArgumentException(
+                    "Generated sections do not match expected sections");
+        }
+        }
+
     }
 
-}
+
