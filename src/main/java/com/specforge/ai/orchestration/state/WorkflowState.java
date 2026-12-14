@@ -6,10 +6,15 @@ import com.specforge.ai.agents.gap.dto.GapAnalysisResult;
 import com.specforge.ai.agents.writer.dto.SrsWriterResult;
 import com.specforge.ai.agents.critic.dto.SrsCriticResult;
 import com.specforge.ai.enums.WorkflowStatus;
+import com.specforge.ai.orchestration.dto.ClarificationAnswer;
+import com.specforge.ai.orchestration.dto.ResolvedClarification;
 import com.specforge.ai.orchestration.dto.WorkFlowResult;
 
 import lombok.Getter;
 import lombok.Setter;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Getter
 @Setter
@@ -35,6 +40,13 @@ public class WorkflowState {
     private int revisionCount;
 
     private String errorMessage;
+    private String originalDescription;
+
+    private List<ResolvedClarification> clarificationHistory =
+            new ArrayList<>();
+
+
+    private int clarificationRound;
 
     public WorkflowState(String workflowId) {
         this.workflowId = workflowId;

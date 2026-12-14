@@ -15,14 +15,20 @@ import com.specforge.ai.agents.writer.SrsWriterAgent;
 import com.specforge.ai.agents.writer.dto.SrsWriterInput;
 import com.specforge.ai.agents.writer.dto.SrsWriterResult;
 import com.specforge.ai.enums.WorkflowStatus;
+import com.specforge.ai.orchestration.dto.ClarificationAnswer;
+import com.specforge.ai.orchestration.dto.ClarificationRequest;
+import com.specforge.ai.orchestration.dto.ResolvedClarification;
 import com.specforge.ai.orchestration.dto.WorkFlowResult;
 import com.specforge.ai.orchestration.state.WorkflowState;
+import com.specforge.ai.repository.WorkflowRepository;
 import com.specforge.ai.service.SrsRevisionService;
+import com.specforge.ai.validation.ClarificationValidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-import java.util.UUID;
+import java.util.*;
+
 
 @Component
 
@@ -35,28 +41,66 @@ public class SrsWorkflowOrchestrator {
     private final SrsRevisionService revisionService;
     private final SrsCriticAgent srsCriticAgent;
     private final SrsWriterAgent srsWriterAgent;
+
+    private final WorkflowRepository workflowRepository;
+    private final ClarificationValidator clarificationValidator;
     private static final int MAX_REVISIONS = 1;
     private static final Logger log =
             LoggerFactory.getLogger(
                     SrsWorkflowOrchestrator.class
             );
-    public SrsWorkflowOrchestrator(ExtractionAgent extractionAgent, AnalystAgent analystAgent, GapAnalysisAgent gapAnalysisAgent, SrsRevisionService revisionService, SrsCriticAgent srsCriticAgent, SrsWriterAgent srsWriterAgent) {
+    public SrsWorkflowOrchestrator(ExtractionAgent extractionAgent, AnalystAgent analystAgent, GapAnalysisAgent gapAnalysisAgent, SrsRevisionService revisionService, SrsCriticAgent srsCriticAgent, SrsWriterAgent srsWriterAgent, WorkflowRepository workflowRepository, ClarificationValidator clarificationValidator) {
         this.extractionAgent = extractionAgent;
         this.analystAgent = analystAgent;
         this.gapAnalysisAgent = gapAnalysisAgent;
         this.revisionService = revisionService;
         this.srsCriticAgent = srsCriticAgent;
         this.srsWriterAgent = srsWriterAgent;
+        this.workflowRepository = workflowRepository;
+
+        this.clarificationValidator = clarificationValidator;
     }
 
     public WorkFlowResult execute(ExtractionInput input) {
-        String projectName;
-        ExtractionResult extractionRes;
-        RawAnalystResult anaRes;
-        GapAnalysisResult gapResult;
+
         WorkflowState workflowState = new WorkflowState(
                 UUID.randomUUID().toString()
         );
+        workflowState.setOriginalDescription(input.description());
+        return runPipeline(workflowState, input);
+    }
+
+    public WorkFlowResult resume(String workflowId, ClarificationRequest request){
+        WorkflowState workflowState = workflowRepository.findById(workflowId).orElseThrow(()-> new IllegalArgumentException("Workflow with ID " + workflowId + " not found."));
+        synchronized (workflowState){
+            clarificationValidator.validate(workflowState, request);
+            saveClarificationAnswers(workflowState, request);
+            String enhancedContext = buildEnrichedContext(workflowState);
+            ExtractionInput extractionInput = new ExtractionInput(enhancedContext);
+
+            workflowState.setStatus(WorkflowStatus.RESUMING);
+            workflowState.setErrorMessage(null);
+            workflowState.setRevisionCount(0);
+
+
+            workflowState.setExtractionResult(null);
+            workflowState.setAnalystResult(null);
+            workflowState.setGapAnalysisResult(null);
+            workflowState.setWriterResult(null);
+            workflowState.setCriticResult(null);
+
+            return runPipeline(workflowState, extractionInput);
+        }
+
+    }
+    private WorkFlowResult runPipeline(
+            WorkflowState workflowState,
+            ExtractionInput input
+    ) {
+
+        ExtractionResult extractionRes;
+        RawAnalystResult anaRes;
+        GapAnalysisResult gapResult = null;
 
         try {
 
@@ -83,11 +127,12 @@ public class SrsWorkflowOrchestrator {
 
             if (gapResult.requiresClarification()) {
                 workflowState.setStatus(WorkflowStatus.WAITING_FOR_CLARIFICATION);
+                workflowRepository.save(workflowState);
                 return workflowState.toResult();
             }
 
             workflowState.setStatus(WorkflowStatus.READY_FOR_SRS);
-            log.info("[{}] Starting extraction",
+            log.info("[{}] Starting SRS generation",
                     workflowState.getWorkflowId());
 
             SrsWriterInput writerInput = new SrsWriterInput(extractionRes, anaRes, gapResult);
@@ -101,12 +146,7 @@ public class SrsWorkflowOrchestrator {
             log.info("[{}] Reviewing SRS",
                     workflowState.getWorkflowId());
 
-            SrsCriticInput criticInput = new SrsCriticInput(
-                    extractionRes,
-                    anaRes,
-                    gapResult,
-                    writerResult
-            );
+            SrsCriticInput criticInput = new SrsCriticInput(extractionRes, anaRes, gapResult, writerResult);
 
             SrsCriticResult criticResult =
                     srsCriticAgent.execute(criticInput);
@@ -117,7 +157,7 @@ public class SrsWorkflowOrchestrator {
             int revisionCount = 0;
             while(criticResult.requiresRevision() && revisionCount < MAX_REVISIONS){
                 if(criticResult.issues().isEmpty()){
-                    throw new IllegalArgumentException("Critic result indicates revision is required but no issues are provided.");
+                    break;
                 }
                 workflowState.setStatus(WorkflowStatus.REVISING_SRS);
                 log.info("[{}] Revising SRS, revision count: {}", workflowState.getWorkflowId(), revisionCount + 1);
@@ -153,13 +193,43 @@ public class SrsWorkflowOrchestrator {
             log.info("[{}] Workflow completed with status: {}",
                     workflowState.getWorkflowId(),
                     workflowState.getStatus());
-            
+
         } catch (Exception e) {
             log.error("Workflow {} failed during {}", workflowState.getWorkflowId(), workflowState.getStatus(), e);
             workflowState.setStatus(WorkflowStatus.FAILED);
             workflowState.setErrorMessage("Workflow execution failed.");
         }
 
+        workflowRepository.save(workflowState);
         return workflowState.toResult();
+    }
+
+    private String buildEnrichedContext(WorkflowState state) {
+        StringBuilder context = new StringBuilder();
+        context.append("ORIGINAL PROJECT DESCRIPTION:\n").append(state.getOriginalDescription()).append("\n\n");
+        context.append("STAKEHOLDER CLARIFICATIONS:\n");
+        for (ResolvedClarification clarification : state.getClarificationHistory()){
+            context.append("Question : ").append(clarification.question()).append("\n");
+            context.append("Answer : ").append(clarification.answer()).append("\n\n");
+        }
+        return context.toString();
+    }
+
+    private void saveClarificationAnswers(WorkflowState state, ClarificationRequest request) {
+        int round = state.getClarificationRound()+1;
+        List<ResolvedClarification> newAnswers = new ArrayList<>();
+
+        for (ClarificationAnswer answer :request.answers()){
+            var matchingGap = state.getGapAnalysisResult().gaps()
+                    .stream().filter(gap -> gap.gapId().equals(answer.gapId()))
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("No matching gap found for gapId " + answer.gapId()));
+
+            ResolvedClarification clarification = new ResolvedClarification(round, answer.gapId(), matchingGap.clarificationQuestion(), answer.answer());
+            newAnswers.add(clarification);
+        }
+        state.getClarificationHistory().addAll(newAnswers);
+        state.setClarificationRound(round);
+
     }
 }

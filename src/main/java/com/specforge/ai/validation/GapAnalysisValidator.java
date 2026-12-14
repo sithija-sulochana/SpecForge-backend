@@ -2,6 +2,7 @@ package com.specforge.ai.validation;
 
 import com.specforge.ai.agents.gap.dto.GapAnalysisInput;
 import com.specforge.ai.agents.gap.dto.GapAnalysisResult;
+import com.specforge.ai.agents.gap.dto.RawGapAnalysisResult;
 import com.specforge.ai.agents.gap.dto.RequirementGap;
 import com.specforge.ai.enums.GapType;
 import org.springframework.stereotype.Component;
@@ -59,6 +60,21 @@ public class GapAnalysisValidator {
         }
 
 
+    }
+
+    public void validateRawOutput(RawGapAnalysisResult rawGapAnalysisResult){
+        if(rawGapAnalysisResult == null){
+            throw new IllegalArgumentException("RawGapAnalysisResult cannot be null");
+        }
+        if(rawGapAnalysisResult.gaps() == null){
+            throw new IllegalArgumentException("RawGapAnalysisResult gaps cannot be null");
+        }
+        if(rawGapAnalysisResult.projectName() == null || rawGapAnalysisResult.projectName().isBlank()){
+            throw new IllegalArgumentException("RawGapAnalysisResult projectName cannot be null or blank");
+        }
+        if(rawGapAnalysisResult.gaps().stream().anyMatch(gap -> gap == null)){
+            throw new IllegalArgumentException("RawGapAnalysisResult gaps cannot contain null values");
+        }
     }
     private void validateGap(RequirementGap gap, Set<String> validRequirementIds) {
 

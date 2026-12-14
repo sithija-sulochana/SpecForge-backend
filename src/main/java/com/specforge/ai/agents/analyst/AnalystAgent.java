@@ -4,8 +4,10 @@ import com.specforge.ai.agents.analyst.dto.RawAnalystResult;
 import com.specforge.ai.agents.extraction.dto.ExtractionResult;
 import com.specforge.ai.prompt.AnalystPromptBuilder;
 import com.specforge.ai.provider.LLMClient;
+import com.specforge.ai.provider.SchemaLoader;
 import com.specforge.ai.validation.AnalystValidator;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @Component
@@ -14,12 +16,16 @@ public class AnalystAgent {
     private final AnalystPromptBuilder analystPromptBuilder;
     private final AnalystValidator analystValidator;
     private final ObjectMapper objectMapper;
+    private final SchemaLoader schemaLoader;
+    private final JsonNode schema;
 
-    public AnalystAgent(LLMClient llmClient, AnalystPromptBuilder analystPromptBuilder, AnalystValidator analystValidator, ObjectMapper objectMapper) {
+    public AnalystAgent(LLMClient llmClient, AnalystPromptBuilder analystPromptBuilder, AnalystValidator analystValidator, ObjectMapper objectMapper, SchemaLoader schemaLoader) {
         this.llmClient = llmClient;
         this.analystPromptBuilder = analystPromptBuilder;
         this.analystValidator = analystValidator;
         this.objectMapper = objectMapper;
+        this.schemaLoader = schemaLoader;
+        this.schema = schemaLoader.load("analyst-schema.json");
     }
 
     public RawAnalystResult analyze(ExtractionResult extractionResult) {
@@ -29,7 +35,7 @@ public class AnalystAgent {
         String userPrompt = analystPromptBuilder.buildUserPrompt(extractionResult);
         String sysPrompt = analystPromptBuilder.buildSystemPrompt();
 
-        String aiResponse = llmClient.generate(sysPrompt, userPrompt);
+        String aiResponse = llmClient.generate(sysPrompt, userPrompt, schema);
 
 
         RawAnalystResult rawAnalystResult;
