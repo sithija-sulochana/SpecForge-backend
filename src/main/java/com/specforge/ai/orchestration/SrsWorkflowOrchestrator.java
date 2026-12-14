@@ -26,6 +26,7 @@ import com.specforge.ai.orchestration.state.WorkflowState;
 import com.specforge.ai.repository.WorkflowRepository;
 import com.specforge.ai.service.EvidenceService;
 import com.specforge.ai.service.SrsRevisionService;
+import com.specforge.ai.service.WorkflowMetricsService;
 import com.specforge.ai.validation.ClarificationValidator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,11 +51,10 @@ public class SrsWorkflowOrchestrator {
     private final ClarificationValidator clarificationValidator;
     private final EvidenceService evidenceService;
     private static final int MAX_REVISIONS = 1;
-    private static final Logger log =
-            LoggerFactory.getLogger(
-                    SrsWorkflowOrchestrator.class
-            );
-    public SrsWorkflowOrchestrator(ExtractionAgent extractionAgent, AnalystAgent analystAgent, GapAnalysisAgent gapAnalysisAgent, SrsRevisionService revisionService, SrsCriticAgent srsCriticAgent, SrsWriterAgent srsWriterAgent, WorkflowRepository workflowRepository, ClarificationValidator clarificationValidator, EvidenceService evidenceService) {
+    private static final Logger log = LoggerFactory.getLogger(SrsWorkflowOrchestrator.class);
+    private final WorkflowMetricsService workflowMetricsService;
+
+    public SrsWorkflowOrchestrator(ExtractionAgent extractionAgent, AnalystAgent analystAgent, GapAnalysisAgent gapAnalysisAgent, SrsRevisionService revisionService, SrsCriticAgent srsCriticAgent, SrsWriterAgent srsWriterAgent, WorkflowRepository workflowRepository, ClarificationValidator clarificationValidator, EvidenceService evidenceService, WorkflowMetricsService workflowMetricsService) {
         this.extractionAgent = extractionAgent;
         this.analystAgent = analystAgent;
         this.gapAnalysisAgent = gapAnalysisAgent;
@@ -65,17 +65,15 @@ public class SrsWorkflowOrchestrator {
 
         this.clarificationValidator = clarificationValidator;
         this.evidenceService = evidenceService;
+        this.workflowMetricsService = workflowMetricsService;
     }
 
     public WorkFlowResult execute(ExtractionInput input) {
 
-        WorkflowState workflowState = new WorkflowState(
-                UUID.randomUUID().toString()
-        );
-        workflowState.setOriginalDescription(input.description());
-        EvidenceItem evidence = evidenceService.registerOriginalDescription(workflowState.getWorkflowId(),input.description());
-        workflowState.addEvidence(evidence);
-        return runPipeline(workflowState);
+        WorkflowState workflowState = initializeWorkflow(input);
+
+        
+        return executeWorkflow(workflowState);
     }
 
     public WorkFlowResult resume(String workflowId, ClarificationRequest request){
@@ -102,9 +100,9 @@ public class SrsWorkflowOrchestrator {
             workflowState.setWriterResult(null);
             workflowState.setCriticResult(null);
 
-            return runPipeline(workflowState);
-        }
 
+        }
+        return runPipeline(workflowState);
     }
     private WorkFlowResult runPipeline(WorkflowState workflowState) {
 
@@ -123,18 +121,17 @@ public class SrsWorkflowOrchestrator {
             log.info("[{}] Starting extraction",
                     workflowState.getWorkflowId());
 
-            ExtractionResult extractionRes = extractionAgent.extract(contex);
-            ExtractionContext context = new ExtractionContext(workflowState.getWorkflowId(), workflowState.getOriginalDescription(), workflowState.getEvidenceItems());
-            extractionRes = extractionAgent.extract(context);
-            workflowState.setExtractionResult(extractionRes);
-            workflowState.setProjectName(extractionRes.projectName());
+            ExtractionResult extractionRes = workflowMetricsService.measure(workflowState,"EXTRACTING",()-> extractionAgent.extract(contex));
+
+
+            workflowState.updateExtractionResult(extractionRes);
 
             //Analyst
             workflowState.setStatus(WorkflowStatus.ANALYZING);
             AnalystInput analystInput = new AnalystInput(extractionRes,comfirmedEvidence);
             log.info("[{}] Starting analysis",
                     workflowState.getWorkflowId());
-            anaRes = analystAgent.analyze(analystInput);
+            anaRes = workflowMetricsService.measure(workflowState,"ANALYZING",()-> analystAgent.analyze(analystInput));
             workflowState.setAnalystResult(anaRes);
 
             //Gap Analysis
@@ -142,7 +139,7 @@ public class SrsWorkflowOrchestrator {
             log.info("[{}] Starting gap analysis",
                     workflowState.getWorkflowId());
             var gapInput = new GapAnalysisInput(extractionRes, anaRes,comfirmedEvidence);
-            gapResult = gapAnalysisAgent.execute(gapInput);
+            gapResult = workflowMetricsService.measure(workflowState,"GAP_ANALYZING",()-> gapAnalysisAgent.execute(gapInput));
             workflowState.setGapAnalysisResult(gapResult);
 
             //Human-In-the-Loop
@@ -157,7 +154,7 @@ public class SrsWorkflowOrchestrator {
             log.info("[{}] Starting SRS generation",
                     workflowState.getWorkflowId());
             workflowState.setStatus(WorkflowStatus.GENERATING_SRS);
-            SrsWriterResult writerResult = srsWriterAgent.execute(writerInput);
+            SrsWriterResult writerResult = workflowMetricsService.measure(workflowState,"GENERATING_SRS",()-> srsWriterAgent.execute(writerInput));
             workflowState.setWriterResult(writerResult);
             workflowState.setStatus(WorkflowStatus.SRS_DRAFT_READY);
 
@@ -169,8 +166,7 @@ public class SrsWorkflowOrchestrator {
 
             SrsCriticInput criticInput = new SrsCriticInput(extractionRes, anaRes, gapResult, writerResult,comfirmedEvidence);
 
-            SrsCriticResult criticResult =
-                    srsCriticAgent.execute(criticInput);
+            SrsCriticResult criticResult = workflowMetricsService.measure(workflowState,"REVIEWING_SRS",()-> srsCriticAgent.execute(criticInput));
 
             workflowState.setCriticResult(criticResult);
 
@@ -182,7 +178,9 @@ public class SrsWorkflowOrchestrator {
                 }
                 workflowState.setStatus(WorkflowStatus.REVISING_SRS);
                 log.info("[{}] Revising SRS, revision count: {}", workflowState.getWorkflowId(), revisionCount + 1);
-                SrsWriterResult reviseDocument = revisionService.revise(writerInput, writerResult, criticResult);
+                SrsWriterResult currentWriterResult = writerResult;
+                SrsCriticResult currentCriticResult = criticResult;
+                SrsWriterResult reviseDocument = workflowMetricsService.measure(workflowState,"REVISING_SRS",()-> revisionService.revise(writerInput, currentWriterResult, currentCriticResult));
                 if(reviseDocument.sections().equals(writerResult.sections())){
                     break;
                 }
@@ -194,7 +192,7 @@ public class SrsWorkflowOrchestrator {
                         reviseDocument,
                         comfirmedEvidence
                 );
-                SrsCriticResult revisedCriticResult = srsCriticAgent.execute(reviseCriticInput);
+                SrsCriticResult revisedCriticResult = workflowMetricsService.measure(workflowState,"REVIEWING_SRS",()-> srsCriticAgent.execute(reviseCriticInput));
 
                 writerResult = reviseDocument;
                 criticResult = revisedCriticResult;
@@ -250,8 +248,48 @@ public class SrsWorkflowOrchestrator {
             ResolvedClarification clarification = new ResolvedClarification(round, answer.gapId(), matchingGap.clarificationQuestion(), answer.answer());
             newAnswers.add(clarification);
         }
-        state.getClarificationHistory().addAll(newAnswers);
-        state.setClarificationRound(round);
-
+        state.addClarificationHistory(newAnswers,round);
     }
+    public WorkflowState initializeWorkflow(ExtractionInput input){
+        if(input.description() == null || input.description().isBlank()){
+            throw new IllegalArgumentException("Project description cannot be null or blank");
+        }
+        WorkflowState state = new WorkflowState(UUID.randomUUID().toString());
+        state.setOriginalDescription(input.description());
+        EvidenceItem item = evidenceService.registerOriginalDescription(state.getWorkflowId(),input.description());
+        state.addEvidence(item);
+        state.setStatus(WorkflowStatus.QUEUED);
+        workflowRepository.save(state);
+        return state;
+    }
+    public WorkFlowResult executeWorkflow(WorkflowState workflowState){
+        return runPipeline(workflowState);
+    }
+
+    public WorkFlowResult resumeQueuedWorkflow(WorkflowState state, ClarificationRequest request) {
+        try{
+            synchronized (state){
+                if(state.getStatus() != WorkflowStatus.RESUME_QUEUED){
+                    throw new IllegalArgumentException("Workflow is not in a state that can be resumed. Current status: " + state.getStatus());
+                }
+                state.setStatus(WorkflowStatus.RESUMING);
+                saveClarificationAnswers(state,request);
+                int countRound = state.getClarificationRound();
+                for (ClarificationAnswer answer : request.answers()){
+                    EvidenceItem evidence = evidenceService.registerClarification(state.getWorkflowId(), answer.gapId(),countRound, answer.answer(),state.getEvidenceItems());
+                    state.addEvidence(evidence);
+                }
+                state.resetAgentResults();
+
+            }
+            return runPipeline(state);
+        }catch (Exception e){
+            log.error("[{}] Failed to resume workflow",state.getWorkflowId(),e);
+            state.markFailed("Workflow resumption failed");
+            workflowRepository.save(state);
+            return state.toResult();
+        }
+    }
+
+
 }

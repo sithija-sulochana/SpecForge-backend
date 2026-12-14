@@ -6,10 +6,12 @@ import com.specforge.ai.provider.dto.OllamaChatResponse;
 import com.specforge.ai.provider.dto.OllamaMessage;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -35,6 +37,10 @@ public class LLMClient {
                 new OllamaMessage("user", userPrompt)
 
         );
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(Duration.ofSeconds(10));
+        requestFactory.setReadTimeout(Duration.ofSeconds(30));
+
         OllamaChatRequest request = new OllamaChatRequest(model,false, messages,schema, Map.of("temperature", 0.0,"num_predict", 4096, "num_ctx", 8192));
         OllamaChatResponse response = restClient.post().uri("/api/chat")
                 .body(request)
@@ -43,10 +49,12 @@ public class LLMClient {
         if(response == null || response.message() == null){
             throw new RuntimeException("Invalid response from LLM");
         }
+
         String content =  response.message().content();
         if(content == null || content.isBlank()){
             throw new IllegalStateException("Empty LLM response. ");
         }
+
         return content;
 
     }

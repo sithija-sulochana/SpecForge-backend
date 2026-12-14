@@ -3,7 +3,7 @@ package com.specforge.ai.controller;
 import com.specforge.ai.agents.writer.dto.SrsWriterInput;
 import com.specforge.ai.agents.writer.dto.SrsWriterResult;
 import com.specforge.ai.service.SrsWriterService;
-import com.specforge.srs.SrsService;
+
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;

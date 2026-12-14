@@ -70,13 +70,13 @@ public class ExtractionAgent {
             String errorMessage = firstError.getMessage() == null ? "Unknown validation or parsing error" : firstError.getMessage();
 
             List<String> errors = List.of(errorMessage);
-
             String correctionPrompt =
                     promptBuilder.CorrectionPrompt(
                             response,
                             errors,
                             context
                     );
+
 
             // Second AI call for correction
             String correctedResponse = llmClient.generate(systemPrompt, correctionPrompt,schema);

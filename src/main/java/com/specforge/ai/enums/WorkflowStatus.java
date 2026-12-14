@@ -2,11 +2,14 @@ package com.specforge.ai.enums;
 
 public enum WorkflowStatus {
 
-    PENDING,
+    QUEUED,
     EXTRACTING,
     ANALYZING,
     GAP_ANALYZING,
+    PENDING,
     WAITING_FOR_CLARIFICATION,
+    RESUME_QUEUED,
+    RESUMING,
     READY_FOR_SRS,
     GENERATING_SRS,
     SRS_DRAFT_READY,
@@ -14,7 +17,5 @@ public enum WorkflowStatus {
     REVISING_SRS,
     SRS_REVIEWED,
     HUMAN_REVIEW_REQUIRED,
-    FAILED,
-    RESUMING
-
+    FAILED
 }
