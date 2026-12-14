@@ -5,18 +5,25 @@ package com.specforge.ai.validation;
 import com.specforge.ai.agents.extraction.dto.ExtractionInput;
 import com.specforge.ai.agents.extraction.dto.RawExtractionResult;
 import com.specforge.ai.agents.extraction.dto.RawRequirement;
+import com.specforge.ai.evidence.dto.ExtractionContext;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.ObjectMapper;
 
 @Component
 public class ExtractionValidator {
+    private final EvidenceValidator evidenceValidator;
 
-    public void validate(RawExtractionResult result, ExtractionInput input) {
+    public ExtractionValidator(EvidenceValidator evidenceValidator) {
+        this.evidenceValidator = evidenceValidator;
+    }
+
+    public void validate(RawExtractionResult result, ExtractionContext context) {
 
         if (result == null) {
             throw new IllegalArgumentException("AI result is null");
         }
 
-        if (input == null) {
+        if (context == null) {
             throw new IllegalArgumentException("Extraction input is null");
         }
 
@@ -71,7 +78,7 @@ public class ExtractionValidator {
             }
         }
 
-        String sourceText = input.description();
+
 
 
         for (int i = 0; i < result.requirements().size(); i++) {
@@ -128,12 +135,12 @@ public class ExtractionValidator {
                         "Source quote is missing at index " + i
                 );
             }
-
-            if (sourceText == null || !sourceText.contains(quote)) {
-                throw new IllegalArgumentException(
-                        "Source quote \"" + quote + "\" from requirement at index " + i + " does not exist in original input: " + sourceText
-                );
+            evidenceValidator.validateReferences(context.workflowId(), requirement.evidenceReferences(), context.evidenceItems());
+            if(!quote.equals(requirement.evidenceReferences().getFirst().sourceQuote())){
+                throw new IllegalArgumentException("Source quote does not match the first evidence reference quote at index " + i);
             }
+
         }
+
     }
 }

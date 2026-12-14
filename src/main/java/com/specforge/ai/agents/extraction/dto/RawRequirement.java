@@ -2,6 +2,9 @@ package com.specforge.ai.agents.extraction.dto;
 
 import com.specforge.ai.enums.RequirementPriority;
 import com.specforge.ai.enums.RequirementType;
+import com.specforge.ai.evidence.dto.EvidenceReference;
+
+import java.util.List;
 
 public record RawRequirement(
         String title,
@@ -9,6 +12,7 @@ public record RawRequirement(
         RequirementType type,
         RequirementPriority priority,
         String sourceQuote,
-        Double confidence
+        Double confidence,
+        List<EvidenceReference>evidenceReferences
 ) {
 }

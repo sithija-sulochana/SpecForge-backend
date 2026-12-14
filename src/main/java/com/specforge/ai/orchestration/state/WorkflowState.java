@@ -6,6 +6,7 @@ import com.specforge.ai.agents.gap.dto.GapAnalysisResult;
 import com.specforge.ai.agents.writer.dto.SrsWriterResult;
 import com.specforge.ai.agents.critic.dto.SrsCriticResult;
 import com.specforge.ai.enums.WorkflowStatus;
+import com.specforge.ai.evidence.dto.EvidenceItem;
 import com.specforge.ai.orchestration.dto.ClarificationAnswer;
 import com.specforge.ai.orchestration.dto.ResolvedClarification;
 import com.specforge.ai.orchestration.dto.WorkFlowResult;
@@ -42,6 +43,8 @@ public class WorkflowState {
     private String errorMessage;
     private String originalDescription;
 
+    private final List<EvidenceItem> evidenceItems = new ArrayList<>();
+
     private List<ResolvedClarification> clarificationHistory =
             new ArrayList<>();
 
@@ -68,5 +71,22 @@ public class WorkflowState {
                 revisionCount,
                 errorMessage
         );
+    }
+
+    public void addEvidence(EvidenceItem evidenceItem){
+        if(!workflowId.equals(evidenceItem.workflowId())){
+            throw new IllegalArgumentException("Evidence item workflowId does not match WorkflowState workflowId");
+        }
+        for (EvidenceItem item : evidenceItems){
+            if(item.equals(evidenceItem.evidenceId())){
+                throw new IllegalArgumentException("Evidence item with the same evidenceId already exists in the WorkflowState");
+            }
+
+        }
+        evidenceItems.add(evidenceItem);
+
+    }
+    public List<EvidenceItem> getEvidenceItems() {
+        return List.copyOf(evidenceItems);
     }
 }

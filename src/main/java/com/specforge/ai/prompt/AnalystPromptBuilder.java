@@ -1,5 +1,6 @@
 package com.specforge.ai.prompt;
 
+import com.specforge.ai.agents.analyst.dto.AnalystInput;
 import com.specforge.ai.agents.extraction.dto.ExtractionResult;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
@@ -69,6 +70,25 @@ STRICT OUTPUT RULES:
                 - Explain ambiguity or missing information in issues.
                 - Put improvement ideas in suggestions.
                 - Do not present assumptions as confirmed facts.
+                
+                EVIDENCE GROUNDING RULES:
+                
+                                1. Confirmed stakeholder evidence is the
+                                   authoritative source of project information.
+                
+                                2. Do not introduce business rules that contradict
+                                   stakeholder evidence.
+                
+                                3. Acceptance criteria must be supported by
+                                   confirmed requirements and stakeholder evidence.
+                
+                                4. Unconfirmed improvements must be placed only
+                                   in the suggestions field.
+                
+                                5. Respect all explicit project scope exclusions.
+                
+                                6. Do not treat an AI-generated suggestion as a
+                                   confirmed business requirement.
 
                 # Quality Score Guidance
                 Score requirements based on:
@@ -111,8 +131,9 @@ STRICT OUTPUT RULES:
                 qualityScore must be a number between 0.0 and 1.0.
                 """;
     }
-    public String buildUserPrompt(ExtractionResult extractionResult){
-        String extractionJson = objectMapper.writeValueAsString(extractionResult);
+    public String buildUserPrompt(AnalystInput input){
+
+        String extractionJson = objectMapper.writeValueAsString(input);
         try{
             return """
                     Analyze the following extracted software requirements.

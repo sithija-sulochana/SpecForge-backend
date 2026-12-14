@@ -28,7 +28,8 @@ public class RequirementMapper {
                     raw.priority(),
                     raw.sourceQuote(),
                     "user_input",
-                    raw.confidence()
+                    raw.confidence(),
+                    List.copyOf(raw.evidenceReferences())
             );
             mappedItem.add(item);
         }

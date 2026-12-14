@@ -1,5 +1,6 @@
 package com.specforge.ai.agents.analyst;
 
+import com.specforge.ai.agents.analyst.dto.AnalystInput;
 import com.specforge.ai.agents.analyst.dto.RawAnalystResult;
 import com.specforge.ai.agents.extraction.dto.ExtractionResult;
 import com.specforge.ai.prompt.AnalystPromptBuilder;
@@ -28,11 +29,12 @@ public class AnalystAgent {
         this.schema = schemaLoader.load("analyst-schema.json");
     }
 
-    public RawAnalystResult analyze(ExtractionResult extractionResult) {
+    public RawAnalystResult analyze(AnalystInput input) {
 
+        ExtractionResult extractionResult = input.extractionResult();
         analystValidator.validateInput(extractionResult);
 
-        String userPrompt = analystPromptBuilder.buildUserPrompt(extractionResult);
+        String userPrompt = analystPromptBuilder.buildUserPrompt(input);
         String sysPrompt = analystPromptBuilder.buildSystemPrompt();
 
         String aiResponse = llmClient.generate(sysPrompt, userPrompt, schema);
