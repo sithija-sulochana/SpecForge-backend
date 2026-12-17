@@ -7,6 +7,7 @@ import com.specforge.ai.evidence.dto.EvidenceReference;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -36,7 +37,14 @@ public class EvidenceValidator {
             if(quote == null || quote.isBlank()){
                 throw new IllegalArgumentException("Evidence reference with ID " + reference.evidenceId() + " has an empty or null source quote for workflow: " + workflowId);
             }
-            if(!evidenceItem.content().contains(quote)){
+            if(!evidenceItem.content().toLowerCase(Locale.ROOT).contains(quote.toLowerCase(Locale.ROOT))){
+                System.out.println("Evidence ID: " + evidenceItem.evidenceId());
+
+                System.out.println("Original evidence: ["
+                        + evidenceItem.content() + "]");
+
+                System.out.println("Generated quote: ["
+                        + quote + "]");
                 throw new IllegalArgumentException("Evidence reference with ID " + reference.evidenceId() + " has a source quote that does not match the evidence content for workflow: " + workflowId);
             }
 

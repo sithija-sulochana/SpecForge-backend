@@ -96,7 +96,7 @@ public class SrsWriterAgent {
             requirementIds.add(req.id());
             for (var reference : req.evidenceReferences()){
                 EvidenceItem evidenceItem = evidenceMap.get(reference.evidenceId());
-                if(evidenceItem != null){
+                if(evidenceItem == null){
                     throw new IllegalArgumentException("Evidence item not found for reference: " + reference.evidenceId());
                 }
                 content.append("| ")
@@ -117,7 +117,7 @@ public class SrsWriterAgent {
                 SrsSectionType.TRACEABILITY_MATRIX,
                 SrsSectionType.TRACEABILITY_MATRIX.getTitle(),
                 content.toString(),
-                requirements
+                requirementIds
         );
     }
     private SrsSection generateAcceptanceCriteria(SrsWriterInput input, int sectionNumber){

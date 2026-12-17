@@ -8,12 +8,11 @@ public record OllamaChatRequest(
         boolean stream,
         List<OllamaMessage> messages,
         Object format,
-        Map<String, Object> options
+        Map<String, Object> options,
+        boolean think
 ) {
 
-    public OllamaChatRequest(String model, boolean stream, List<OllamaMessage> messages) {
-        this(model, stream, messages, "json", Map.of("temperature", 0.0));
-    }
+
 
 }
 

@@ -155,6 +155,13 @@ public class SrsWorkflowOrchestrator {
                     workflowState.getWorkflowId());
             workflowState.setStatus(WorkflowStatus.GENERATING_SRS);
             SrsWriterResult writerResult = workflowMetricsService.measure(workflowState,"GENERATING_SRS",()-> srsWriterAgent.execute(writerInput));
+            log.info(
+                    "Workflow evidence IDs: {}",
+                    workflowState.getEvidenceItems()
+                            .stream()
+                            .map(EvidenceItem::evidenceId)
+                            .toList()
+            );
             workflowState.setWriterResult(writerResult);
             workflowState.setStatus(WorkflowStatus.SRS_DRAFT_READY);
 

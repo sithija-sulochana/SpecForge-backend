@@ -41,7 +41,7 @@ public class LLMClient {
         requestFactory.setConnectTimeout(Duration.ofSeconds(10));
         requestFactory.setReadTimeout(Duration.ofSeconds(30));
 
-        OllamaChatRequest request = new OllamaChatRequest(model,false, messages,schema, Map.of("temperature", 0.0,"num_predict", 4096, "num_ctx", 8192));
+        OllamaChatRequest request = new OllamaChatRequest(model,false, messages,schema, Map.of("temperature", 0.0,"num_predict", 4096, "num_ctx", 8192), false);
         OllamaChatResponse response = restClient.post().uri("/api/chat")
                 .body(request)
                 .retrieve()
