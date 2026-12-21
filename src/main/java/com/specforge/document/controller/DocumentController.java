@@ -22,4 +22,5 @@ public class DocumentController {
     public ProcessedDocument processedDocument(@RequestParam("file")MultipartFile file){
         return documentService.processDocument(file);
     }
+
 }

@@ -11,7 +11,10 @@ import com.specforge.ai.prompt.SrsWriterPromptBuilder;
 import com.specforge.ai.provider.LLMClient;
 import com.specforge.ai.provider.SchemaLoader;
 import com.specforge.ai.validation.SrsWriterValidator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.exc.UnexpectedEndOfInputException;
 import tools.jackson.databind.ObjectMapper;
 
 import tools.jackson.databind.JsonNode;
@@ -28,6 +31,7 @@ public class SrsWriterAgent {
     private final SrsWriterPromptBuilder promptBuilder;
     private final SrsWriterValidator validator;
     private final JsonNode schema;
+    private static final Logger log = LoggerFactory.getLogger(SrsWriterAgent.class);
     private final SchemaLoader schemaLoader;
     public SrsWriterAgent(LLMClient llmClient, ObjectMapper objectMapper, SrsWriterPromptBuilder promptBuilder, SrsWriterValidator validator, SchemaLoader schemaLoader) {
         this.llmClient = llmClient;
@@ -64,19 +68,41 @@ public class SrsWriterAgent {
     private SrsSection generateSection(SrsWriterInput input, SrsSectionType sectionType, int sectionNumber) {
 
         String prompt = promptBuilder.buildPrompt(input, sectionType);
+        for (int attempt = 1; attempt <=2 ; attempt++) {
 
+        prompt = attempt == 1 ? prompt : prompt + """  
+                    Your previous response was incomplete.
+                    Use concise language without omitting requirements.
+                    Return one complete and valid JSON object.
+                    Avoid repeating information.
+                    """;
         String response = llmClient.generate("You are a software requirements specification writer.", prompt,schema);
-        RawSrsSection rawSrsSection = objectMapper.readValue(response, RawSrsSection.class);
 
-        validator.validateSection(rawSrsSection, input);
-        return new SrsSection(
-                sectionNumber,
-                sectionType,
-                sectionType.getTitle(),
-                rawSrsSection.content(),
-                rawSrsSection.requirementIds()
-        );
 
+            try{
+                RawSrsSection rawSrsSection = objectMapper.readValue(response, RawSrsSection.class);
+
+                validator.validateSection(rawSrsSection, input);
+                log.info(
+                        "Section {} response length: {} characters",
+                        sectionType,
+                        response.length()
+                );
+                return new SrsSection(
+                        sectionNumber,
+                        sectionType,
+                        sectionType.getTitle(),
+                        rawSrsSection.content(),
+                        rawSrsSection.requirementIds()
+                );
+            }catch (UnexpectedEndOfInputException e ){
+                log.warn("Incomplete JSON for section {} on attempt {}" , sectionType, attempt);
+                if(attempt == 2){
+                    throw new IllegalArgumentException("Failed to generate valid JSON for section " + sectionType + " after 2 attempts.");
+                }
+            }
+        }
+        throw new IllegalArgumentException("Unexpected section generation failure for section " + sectionType);
 
     }
     private SrsSection generateTraceabilityMatrix(SrsWriterInput input, int sectionNumber){
