@@ -29,6 +29,7 @@ public class WorkflowProgressService {
             case REVIEWING_SRS -> 85;
 
             case REVISING_SRS -> 90;
+            case GENERATING_DIAGRAMS -> 97;
 
             case SRS_REVIEWED, HUMAN_REVIEW_REQUIRED -> 100;
 
@@ -62,6 +63,7 @@ public class WorkflowProgressService {
 
             case REVISING_SRS ->"Correcting identified issues";
 
+            case GENERATING_DIAGRAMS -> "Generating system models and UML diagrams.";
 
             case SRS_REVIEWED -> "Automated workflow completed";
             case HUMAN_REVIEW_REQUIRED -> "Human review required to finalize the SRS document";

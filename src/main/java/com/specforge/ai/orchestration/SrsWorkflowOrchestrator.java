@@ -28,6 +28,7 @@ import com.specforge.ai.service.EvidenceService;
 import com.specforge.ai.service.SrsRevisionService;
 import com.specforge.ai.service.WorkflowMetricsService;
 import com.specforge.ai.validation.ClarificationValidator;
+import com.specforge.diagram.service.DiagramService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -53,8 +54,8 @@ public class SrsWorkflowOrchestrator {
     private static final int MAX_REVISIONS = 1;
     private static final Logger log = LoggerFactory.getLogger(SrsWorkflowOrchestrator.class);
     private final WorkflowMetricsService workflowMetricsService;
-
-    public SrsWorkflowOrchestrator(ExtractionAgent extractionAgent, AnalystAgent analystAgent, GapAnalysisAgent gapAnalysisAgent, SrsRevisionService revisionService, SrsCriticAgent srsCriticAgent, SrsWriterAgent srsWriterAgent, WorkflowRepository workflowRepository, ClarificationValidator clarificationValidator, EvidenceService evidenceService, WorkflowMetricsService workflowMetricsService) {
+    private final DiagramService diagramService;
+    public SrsWorkflowOrchestrator(ExtractionAgent extractionAgent, AnalystAgent analystAgent, GapAnalysisAgent gapAnalysisAgent, SrsRevisionService revisionService, SrsCriticAgent srsCriticAgent, SrsWriterAgent srsWriterAgent, WorkflowRepository workflowRepository, ClarificationValidator clarificationValidator, EvidenceService evidenceService, WorkflowMetricsService workflowMetricsService, DiagramService diagramService) {
         this.extractionAgent = extractionAgent;
         this.analystAgent = analystAgent;
         this.gapAnalysisAgent = gapAnalysisAgent;
@@ -66,13 +67,11 @@ public class SrsWorkflowOrchestrator {
         this.clarificationValidator = clarificationValidator;
         this.evidenceService = evidenceService;
         this.workflowMetricsService = workflowMetricsService;
+        this.diagramService = diagramService;
     }
 
     public WorkFlowResult execute(ExtractionInput input) {
-
         WorkflowState workflowState = initializeWorkflow(input);
-
-        
         return executeWorkflow(workflowState);
     }
 
@@ -211,6 +210,7 @@ public class SrsWorkflowOrchestrator {
                 workflowState.setRevisionCount(revisionCount);
             }
 
+            generateDiagram(workflowState);
             // Final decision
             if(criticResult.requiresRevision()){
                 workflowState.setStatus(WorkflowStatus.HUMAN_REVIEW_REQUIRED);
@@ -298,5 +298,9 @@ public class SrsWorkflowOrchestrator {
         }
     }
 
+    public void generateDiagram(WorkflowState state){
+        var result = state.toResult();
+        diagramService.generateUseCaseDiagram(state.getWorkflowId(),result.extractionResult(),result.analystResult());
+    }
 
 }

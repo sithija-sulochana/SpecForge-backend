@@ -16,6 +16,7 @@ public enum WorkflowStatus {
     REVIEWING_SRS,
     REVISING_SRS,
     SRS_REVIEWED,
+    GENERATING_DIAGRAMS,
     HUMAN_REVIEW_REQUIRED,
     FAILED
 }

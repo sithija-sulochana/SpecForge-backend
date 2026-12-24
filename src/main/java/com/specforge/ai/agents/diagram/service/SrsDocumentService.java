@@ -7,6 +7,9 @@ import com.specforge.ai.agents.writer.dto.SrsSection;
 import com.specforge.ai.enums.DocumentFormat;
 import com.specforge.ai.enums.WorkflowStatus;
 import com.specforge.ai.repository.WorkflowRepository;
+import com.specforge.diagram.dto.DiagramArtifact;
+import com.specforge.diagram.dto.DiagramMetadata;
+import com.specforge.diagram.repository.DiagramRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -20,10 +23,12 @@ import java.util.Locale;
 public class SrsDocumentService {
     private final WorkflowRepository workflowRepository;
     private final List<DocumentExporter> documentExporters;
+    private final DiagramRepository diagramRepository;
 
-    public SrsDocumentService(WorkflowRepository workflowRepository, List<DocumentExporter> documentExporters) {
+    public SrsDocumentService(WorkflowRepository workflowRepository, List<DocumentExporter> documentExporters, DiagramRepository diagramRepository) {
         this.workflowRepository = workflowRepository;
         this.documentExporters = documentExporters;
+        this.diagramRepository = diagramRepository;
     }
     public SrsDocument getSrsDocument(String workflowId){
         var state = workflowRepository.findById(workflowId).orElseThrow(
@@ -42,7 +47,8 @@ public class SrsDocumentService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "SRS document sections are empty or null");
         }
         List<SrsSection> sections = writerResult.sections().stream().sorted(Comparator.comparingInt(SrsSection::sectionNumber)).toList();
-        return new SrsDocument(workflowId,state.getProjectName(),writerResult.version(),result.status(), Instant.now(),sections);
+        List<DiagramMetadata> diagrams = diagramRepository.findByWorkflowId(workflowId).stream().map(this::toMetaData).toList();
+        return new SrsDocument(workflowId,state.getProjectName(),writerResult.version(),result.status(), Instant.now(),sections,diagrams);
 
 
     }
@@ -68,6 +74,16 @@ public class SrsDocumentService {
 
         return projectName + "-srs."
                 + format.getExtension();
+    }
+    private DiagramMetadata toMetaData(DiagramArtifact artifact){
+        String imageUrl = "/api/workflow/"+artifact.workflowId()+"/diagrams/"+artifact.diagramId()+"/image";
+        return new DiagramMetadata(
+                artifact.diagramId(),
+                artifact.type(),
+                artifact.title(),
+                artifact.requirementIds(),
+                imageUrl
+        );
     }
 
 }
